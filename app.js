@@ -157,7 +157,7 @@ const parseTags = (s) => [...new Set(String(s).split(/[,;|]/).map((t) => t.trim(
 const LANGS = ["Svenska", "Engelska", "Övrigt"];
 const READERS = ["Johan", "Katharina"];
 // Metataggar visas som egen rad; övriga taggar och ursprung finns i filterpanelen.
-const META = ["Skönlitteratur", "Sakprosa", "Handbok", "Poesi", "Fiktion", "Serier", "Barnbok"];
+const META = ["Skönlitteratur", "Sakprosa", "Handbok", "Musik", "Poesi", "Fiktion", "Serier", "Barnbok"];
 // Taggar som föreslås redan innan någon bok har dem.
 const START_TAGS = ["Arbetarlitteratur", "Biografi", "Deckare", "Filosofi", "Historia", "Kokbok", "Politik och samhälle"];
 const ORIGINS = ["Svenskt", "Nordiskt", "Brittiskt", "Amerikanskt", "Övrigt engelskspråkigt", "Ryskt", "Östeuropeiskt",
@@ -438,8 +438,9 @@ const WISH_KINDS = ["Skönlitteratur", "Sakprosa"];
 let wishKind = "Alla"; // "Alla" eller en av WISH_KINDS; "Alla" är förvald när önskelistan öppnas
 const inWishKind = (w) => wishKind === "Alla" || w.kind === wishKind;
 const newWishKind = () => (wishKind === "Alla" ? "Skönlitteratur" : wishKind); // sort för nya önskningar
-const isNonfiction = (b) => b.tags.includes("Sakprosa") || b.tags.includes("Handbok");
-const kindFromTags = (tags) => ((tags || []).some((t) => ["sakprosa", "handbok"].includes(normName(t))) ? "Sakprosa" : "Skönlitteratur");
+const nonfictionTags = (tags) => { const l = tags.map(normName), has = (t) => l.includes(t); return has("sakprosa") || has("handbok") || (has("musik") && !has("poesi") && !has("barnbok")); };
+const isNonfiction = (b) => nonfictionTags(b.tags);
+const kindFromTags = (tags) => (nonfictionTags(tags || []) ? "Sakprosa" : "Skönlitteratur");
 function wishFromDoc(id, d) {
   return { id, author: String(d.author || ""), title: String(d.title || ""), note: String(d.note || ""), added: Number(d.added) || 0,
     kind: WISH_KINDS.includes(d.kind) ? d.kind : "Skönlitteratur", isbn: String(d.isbn || ""), gift: !!d.gift };
