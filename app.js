@@ -2984,28 +2984,38 @@ function planImport(rows, common, replace = false) {
   // Exakt (skiftlägesokänslig) jämförelse: normName tar bort siffror, så "Del 1" och "Del 2" skulle bli samma.
   const nk = (x) => String(x || "").trim().toLowerCase().replace(/\s+/g, " ");
   const key = (a, t) => nk(a) + "\u0000" + nk(t);
-  const index = new Map([...returned, ...books].map((b) => [key(b.author, b.title), b]));
+  const all = [...returned, ...books], group = (l, f) => { const m = new Map(); for (const b of l) { const k = f(b); m.set(k, [...(m.get(k) || []), b]); } return m; };
+  const index = group(all, (b) => key(b.author, b.title));
   const shelfByName = new Map(shelfCfg.rooms.flatMap((m) => [m, ...m.shelves]).map((h) => [nk(shelfName(h.id)), h.id]));
-  const byIsbn = new Map([...returned, ...books].filter((b) => b.isbn).map((b) => [b.isbn, b]));
-  const seen = new Set();
+  const byIsbn = group(all.filter((b) => b.isbn), (b) => b.isbn);
+  const seen = new Set(), used = new Set(), fresh = new Set(); // rader i filen, matchade exemplar, nya böcker
+  // Exemplaret som raden gäller: samma hylla (eller samma rum om bara rummet är känt på ena sidan), annars ett utan hylla.
+  // Står alla exemplar på andra hyllor är raden ett nytt exemplar.
+  const copyFor = (r, rs) => {
+    const c = [...new Set([...(byIsbn.get(r.isbn) || []), ...(index.get(key(r.author, r.title)) || [])])];
+    if (!nk(r.shelf)) return c[0] || null;
+    const free = c.filter((b) => !used.has(b.id)), room = (id) => { const p = shelfPlace(id); return p ? p.room.id : ""; };
+    return (rs && (free.find((b) => b.shelf === rs) || free.find((b) => room(b.shelf) === rs || (b.shelf && b.shelf === room(rs))))) ||
+      free.find((b) => !shelfPlace(b.shelf)) || (!rs && free[0]) || null;
+  };
   const changes = [], needPages = [], details = [];
   let added = 0, updated = 0, unchanged = 0, matched = 0, isbnHits = 0, tagAdd = 0, tagRemove = 0;
   const now = Date.now();
   for (const r of rows) {
     const ops = splitTagOps([...new Set([...r.tags, ...common])]);
     // ISBN först (säkrast), sedan författare + titel.
-    let ex = r.isbn && byIsbn.get(r.isbn);
-    if (ex) isbnHits++;
-    else ex = index.get(key(r.author, r.title));
-    const k = ex ? "id:" + ex.id : key(r.author, r.title);
+    const rs = shelfByName.get(nk(r.shelf)) || "", bk = key(r.author, r.title), k = bk + "\u0000" + (rs || nk(r.shelf));
     if (seen.has(k)) { unchanged++; continue; }
     seen.add(k);
+    const ex = copyFor(r, rs);
+    if (ex ? used.has(ex.id) : !nk(r.shelf) && fresh.has(bk)) { unchanged++; continue; }
+    if (ex) { used.add(ex.id); if (r.isbn && ex.isbn === r.isbn) isbnHits++; } else fresh.add(bk);
     if (!ex) {
       const data = toData({ author: r.author, title: r.title, tags: ops.add, read: r.read ?? false, isbn: r.isbn, added: now + added,
         language: r.language, pages: r.pages, note: r.note, readBy: r.readBy, origin: r.origin, year: r.year,
         country: (r.country || []).length ? r.country : authorCountry(r.author),
         series: r.series, seriesNo: r.seriesNo, loanTo: r.loanTo, loanDate: r.loanTo ? now : 0,
-        borrowedFrom: r.borrowedFrom || "", shelf: shelfByName.get(nk(r.shelf)) || "", shelfLevel: "", pagesRead: r.pagesRead || 0, pagesBy: r.pagesBy || {},
+        borrowedFrom: r.borrowedFrom || "", shelf: rs, shelfLevel: "", pagesRead: r.pagesRead || 0, pagesBy: r.pagesBy || {},
         readOn: Object.fromEntries(Object.entries(r.readOn).filter(([n]) => r.readBy.includes(n) && !r.pagesBy[n] && !r.pagesRead)), favBy: r.favBy, returned: r.returned ? now : 0 });
       const id = doc(booksCol).id;
       changes.push({ c: "books", id, b: null, a: data });
@@ -3035,7 +3045,7 @@ function planImport(rows, common, replace = false) {
     if (r.series && r.seriesNo >= 0 && !(ex.series && ex.seriesNo >= 0)) f.seriesNo = r.seriesNo;
     if (!ex.loanTo && r.loanTo) { f.loanTo = r.loanTo; f.loanDate = now; }
     if (!ex.borrowedFrom && r.borrowedFrom) f.borrowedFrom = r.borrowedFrom;
-    if (!shelfPlace(ex.shelf) && shelfByName.has(nk(r.shelf))) f.shelf = shelfByName.get(nk(r.shelf));
+    if (rs && (!shelfPlace(ex.shelf) || ex.shelf === shelfPlace(rs).room.id)) f.shelf = rs;
     if (r.favBy.length) f.favBy = [...ex.favBy, ...r.favBy];
     // Läsning läggs till per person: hela boken vinner över en del, och importen tar aldrig bort läst.
     const st = readStates(ex);
