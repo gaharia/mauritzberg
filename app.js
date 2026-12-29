@@ -2313,8 +2313,8 @@ function editBook(book, prefill = null, prefillIsbn = "", fromScan = false, from
   // Befintliga böcker: Om boken överst, sedan läst, sedan taggar och därefter övriga uppgifter i vanlig ordning.
   // Nya böcker behåller ordningen med författare och titel först.
   if (book) {
-    const rest = [fA, fT, fI, langRow, serRow, fO, fC, fNote, loanRow, borRow];
-    for (const el of [about, wiki, gr, av, sw, who, dateBox, picker && picker.row, fG, ...tagEls, ...rest].filter(Boolean)) body.appendChild(el);
+    const rest = [fA, fT, fI, langRow, serRow, fO, fC, loanRow, borRow];
+    for (const el of [about, wiki, gr, av, sw, who, dateBox, picker && picker.row, fNote, fG, ...tagEls, ...rest].filter(Boolean)) body.appendChild(el);
   }
 
   const dlg = dialog({
