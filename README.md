@@ -1,4 +1,4 @@
-# Bibliotek
+# Bibliotek Mauritzberg
 
 Ett gemensamt hemmabibliotek för två personer. Webbapp för iPhone, Android och dator.
 

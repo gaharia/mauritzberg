@@ -241,7 +241,7 @@ function startFirebase() {
     if (!u) {
       books = []; returned = [];
       wishes = [];
-      showLogin("Logga in för att se ert gemensamma bibliotek.", true);
+      showLogin("Logga in för att se Mauritzbergs bibliotek.", true);
       return;
     }
     $("login").hidden = true;
