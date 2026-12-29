@@ -2247,7 +2247,11 @@ function editBook(book, prefill = null, prefillIsbn = "", fromScan = false, from
   const tagEls = [...body.children].slice(tagStart);
   if (picker) dateBox.after(picker.row);
   // Ny bok: metataggarna väljs före ursprunget.
-  if (!book) fO.before(...tagEls.slice(0, 2));
+  if (!book) {
+    fO.before(...tagEls.slice(0, 2));
+    // Sedan: läst (med läst av och läsdatum), rum och hylla, anteckning, taggar, ursprung, land, utlånad/inlånad.
+    for (const el of [sw, who, dateBox, picker && picker.row, fNote, fG, ...tagEls.slice(2), fO, fC, loanRow, borRow]) if (el) body.appendChild(el);
+  }
   inG.addEventListener("input", () => { markTags(); growTags(); });
   markTags();
   requestAnimationFrame(growTags);
