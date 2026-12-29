@@ -157,7 +157,7 @@ const parseTags = (s) => [...new Set(String(s).split(/[,;|]/).map((t) => t.trim(
 const LANGS = ["Svenska", "Engelska", "Övrigt"];
 const READERS = ["Johan", "Katharina"];
 // Metataggar visas som egen rad; övriga taggar och ursprung finns i filterpanelen.
-const META = ["Skönlitteratur", "Sakprosa", "Poesi", "Fiktion", "Serier", "Barnbok"];
+const META = ["Skönlitteratur", "Sakprosa", "Handbok", "Poesi", "Fiktion", "Serier", "Barnbok"];
 // Taggar som föreslås redan innan någon bok har dem.
 const START_TAGS = ["Arbetarlitteratur", "Biografi", "Deckare", "Filosofi", "Historia", "Kokbok", "Politik och samhälle"];
 const ORIGINS = ["Svenskt", "Nordiskt", "Brittiskt", "Amerikanskt", "Övrigt engelskspråkigt", "Ryskt", "Östeuropeiskt",
@@ -438,7 +438,8 @@ const WISH_KINDS = ["Skönlitteratur", "Sakprosa"];
 let wishKind = "Alla"; // "Alla" eller en av WISH_KINDS; "Alla" är förvald när önskelistan öppnas
 const inWishKind = (w) => wishKind === "Alla" || w.kind === wishKind;
 const newWishKind = () => (wishKind === "Alla" ? "Skönlitteratur" : wishKind); // sort för nya önskningar
-const kindFromTags = (tags) => ((tags || []).some((t) => normName(t) === "sakprosa") ? "Sakprosa" : "Skönlitteratur");
+const isNonfiction = (b) => b.tags.includes("Sakprosa") || b.tags.includes("Handbok");
+const kindFromTags = (tags) => ((tags || []).some((t) => ["sakprosa", "handbok"].includes(normName(t))) ? "Sakprosa" : "Skönlitteratur");
 function wishFromDoc(id, d) {
   return { id, author: String(d.author || ""), title: String(d.title || ""), note: String(d.note || ""), added: Number(d.added) || 0,
     kind: WISH_KINDS.includes(d.kind) ? d.kind : "Skönlitteratur", isbn: String(d.isbn || ""), gift: !!d.gift };
@@ -829,7 +830,7 @@ let sortMode = "author";
 try { const v = localStorage.getItem(SORT_KEY); if (SORTS.some(([k]) => k === v)) sortMode = v; } catch (e) {}
 let loanOnly = false;               // bara utlånade böcker
 let borrowedOnly = false;           // bara inlånade böcker
-let dupOnly = false;                // böcker vars titel finns på fler än en post
+let dupOnly = false;                // böcker vars författare och titel finns på fler än en post
 const favFilter = new Set();         // favoriter för någon av de valda läsarna
 let awardOnly = false;              // bara prisbelönta författare
 const missingFilter = new Set();    // böcker som saknar någon av dessa uppgifter
@@ -1005,7 +1006,7 @@ function sortByAuthor(list) {
     yearCmp(a, b) || titleCmp(a, b));
 }
 
-// Dubbletter: samma titel på minst två poster, oavsett författare, skiljetecken och accenter. "(i Samlingen)" räknas inte
+// Dubbletter: samma författare och titel på minst två poster, oavsett namnordning, skiljetecken och accenter. "(i Samlingen)" räknas inte
 // som del av titeln, men en text med samma namn som sin egen samling är ingen dubblett.
 let dupCache = { books: null };
 function dupIds() {
@@ -1014,8 +1015,9 @@ function dupIds() {
   for (const b of books) {
     const c = collectionOf(b), k = key(c ? partTitle(b) : b.title);
     if (!k || (c && key(c.title) === k)) continue;
-    if (!by.has(k)) by.set(k, []);
-    by.get(k).push(b.id);
+    const ka = key(naturalName(b.author)) + "|" + k;
+    if (!by.has(ka)) by.set(ka, []);
+    by.get(ka).push(b.id);
   }
   dupCache = { books, ids: new Set([...by.values()].filter((l) => l.length > 1).flat()) };
   return dupCache.ids;
@@ -1272,7 +1274,7 @@ function openFilters() {
     toggleChip(`Inlånade (${books.filter(isBorrowed).length})`, borrowedOnly, () => { borrowedOnly = !borrowedOnly; });
     toggleChip(`Prisbelönta (${books.filter((b) => b.awards.length).length})`, awardOnly, () => { awardOnly = !awardOnly; });
     // Dubbletter söks i hela biblioteket, så typ- och läst-filtren nollställs när det slås på.
-    toggleChip(`Dubbletter på titel (${dupIds().size})`, dupOnly, () => { dupOnly = !dupOnly; if (dupOnly) { selectedMeta.clear(); statusFilter = "all"; statusReader = null; langFilter = "all"; } });
+    toggleChip(`Dubbletter (${dupIds().size})`, dupOnly, () => { dupOnly = !dupOnly; if (dupOnly) { selectedMeta.clear(); statusFilter = "all"; statusReader = null; langFilter = "all"; } });
     for (const [k, label] of MISSING) toggleChip(`Saknar ${label} (${books.filter((b) => isMissing(b, k)).length})`, missingFilter.has(k),
       () => { missingFilter.has(k) ? missingFilter.delete(k) : missingFilter.add(k); });
     if (oOpen) body.appendChild(og);
@@ -2983,18 +2985,23 @@ function previewImport(plan, run) {
 function planImport(rows, common, replace = false) {
   // Exakt (skiftlägesokänslig) jämförelse: normName tar bort siffror, så "Del 1" och "Del 2" skulle bli samma.
   const nk = (x) => String(x || "").trim().toLowerCase().replace(/\s+/g, " ");
-  const key = (a, t) => nk(a) + "\u0000" + nk(t);
+  const key = (a, t) => nk(naturalName(a)) + "\u0000" + nk(t); // "Boye, Karin" = "Karin Boye"
   const all = [...returned, ...books], group = (l, f) => { const m = new Map(); for (const b of l) { const k = f(b); m.set(k, [...(m.get(k) || []), b]); } return m; };
   const index = group(all, (b) => key(b.author, b.title));
   const shelfByName = new Map(shelfCfg.rooms.flatMap((m) => [m, ...m.shelves]).map((h) => [nk(shelfName(h.id)), h.id]));
   const byIsbn = group(all.filter((b) => b.isbn), (b) => b.isbn);
   const seen = new Set(), used = new Set(), fresh = new Set(); // rader i filen, matchade exemplar, nya böcker
+  // "Ex 2 av 3" först i anteckningen skiljer exemplar åt, även på samma hylla och efter en flytt.
+  const exNo = (note) => { const m = String(note || "").match(/^\s*Ex\.? (\d+) av \d+/i); return m ? +m[1] : 0; };
   // Exemplaret som raden gäller: samma hylla (eller samma rum om bara rummet är känt på ena sidan), annars ett utan hylla.
   // Står alla exemplar på andra hyllor är raden ett nytt exemplar.
   const copyFor = (r, rs) => {
     const c = [...new Set([...(byIsbn.get(r.isbn) || []), ...(index.get(key(r.author, r.title)) || [])])];
-    if (!nk(r.shelf)) return c[0] || null;
-    const free = c.filter((b) => !used.has(b.id)), room = (id) => { const p = shelfPlace(id); return p ? p.room.id : ""; };
+    const no = exNo(r.note);
+    if (!nk(r.shelf) && !no) return c[0] || null;
+    const same = no && c.find((b) => !used.has(b.id) && exNo(b.note) === no);
+    if (same) return same;
+    const free = c.filter((b) => !used.has(b.id) && !(no && exNo(b.note))), room = (id) => { const p = shelfPlace(id); return p ? p.room.id : ""; };
     return (rs && (free.find((b) => b.shelf === rs) || free.find((b) => room(b.shelf) === rs || (b.shelf && b.shelf === room(rs))))) ||
       free.find((b) => !shelfPlace(b.shelf)) || (!rs && free[0]) || null;
   };
@@ -3004,11 +3011,11 @@ function planImport(rows, common, replace = false) {
   for (const r of rows) {
     const ops = splitTagOps([...new Set([...r.tags, ...common])]);
     // ISBN först (säkrast), sedan författare + titel.
-    const rs = shelfByName.get(nk(r.shelf)) || "", bk = key(r.author, r.title), k = bk + "\u0000" + (rs || nk(r.shelf));
+    const rs = shelfByName.get(nk(r.shelf)) || "", bk = key(r.author, r.title), k = bk + "\u0000" + (rs || nk(r.shelf)) + "\u0000" + exNo(r.note);
     if (seen.has(k)) { unchanged++; continue; }
     seen.add(k);
     const ex = copyFor(r, rs);
-    if (ex ? used.has(ex.id) : !nk(r.shelf) && fresh.has(bk)) { unchanged++; continue; }
+    if (ex ? used.has(ex.id) : !nk(r.shelf) && !exNo(r.note) && fresh.has(bk)) { unchanged++; continue; }
     if (ex) { used.add(ex.id); if (r.isbn && ex.isbn === r.isbn) isbnHits++; } else fresh.add(bk);
     if (!ex) {
       const data = toData({ author: r.author, title: r.title, tags: ops.add, read: r.read ?? false, isbn: r.isbn, added: now + added,
@@ -3550,7 +3557,7 @@ function showTips(author, refresh = false) {
   // Saknas hen i biblioteket används önskelistans del (om hen finns där).
   const mine = books.filter((b) => !isAnthology(b) && anyAuthor(b.author, [author]));
   let fic = mine.filter((b) => b.tags.some((t) => ["Skönlitteratur", "Fiktion", "Poesi", "Serier", "Barnbok"].includes(t))).length;
-  let non = mine.filter((b) => b.tags.includes("Sakprosa")).length;
+  let non = mine.filter((b) => isNonfiction(b)).length;
   if (!mine.length) { const ws = wishes.filter((w) => sameAuthor(w.author, author)); fic = ws.filter((w) => w.kind === "Skönlitteratur").length; non = ws.length - fic; }
   const kind = fic && !non ? "fiction" : non && !fic ? "nonfiction" : fic > 2 * non ? "fiction" : non > 2 * fic ? "nonfiction" : "any";
   const tipKind = () => kind === "nonfiction" ? "Sakprosa" : kind === "fiction" ? "Skönlitteratur" : (mode === "wish" ? newWishKind() : "Skönlitteratur");
@@ -3635,7 +3642,7 @@ function showTips(author, refresh = false) {
         let el = box.querySelector(`[data-series="${CSS.escape(name)}"]`);
         if (!el) { el = document.createElement("div"); el.dataset.series = name; box.appendChild(el); }
         if (!miss.length) { el.innerHTML = ""; return; }
-        const kind = owned[0].tags.includes("Sakprosa") ? "Sakprosa" : "Skönlitteratur";
+        const kind = isNonfiction(owned[0]) ? "Sakprosa" : "Skönlitteratur";
         el.innerHTML = `<h3>Saknas i ${esc(name)} (${miss.length})</h3>`;
         for (const m of miss) {
           const t = m.title || `${name}, del ${m.no}`;
