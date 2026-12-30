@@ -157,7 +157,7 @@ const parseTags = (s) => [...new Set(String(s).split(/[,;|]/).map((t) => t.trim(
 const LANGS = ["Svenska", "Engelska", "Övrigt"];
 const READERS = ["Johan", "Katharina"];
 // Metataggar visas som egen rad; övriga taggar och ursprung finns i filterpanelen.
-const META = ["Skönlitteratur", "Sakprosa", "Handbok", "Musik", "Poesi", "Fiktion", "Serier", "Barnbok"];
+const META = ["Skönlitteratur", "Sakprosa", "Handbok", "Musik", "Poesi", "Serier", "Barnbok"];
 // Taggar som föreslås redan innan någon bok har dem.
 const START_TAGS = ["Arbetarlitteratur", "Biografi", "Deckare", "Filosofi", "Historia", "Kokbok", "Politik och samhälle"];
 const ORIGINS = ["Svenskt", "Nordiskt", "Brittiskt", "Amerikanskt", "Övrigt engelskspråkigt", "Ryskt", "Östeuropeiskt",
@@ -849,7 +849,7 @@ let currentSelection = [];
 // Startvy: det filter appen öppnas med. Grundinställningen gäller alla; var och en kan spara en egen på sin telefon
 // (Inställningar → Startvy). "Rensa filter" går tillbaka till startvyn.
 const START_KEY = "mauritzberg-startvy";
-const DEFAULT_VIEW = { meta: ["Skönlitteratur", "Sakprosa", "Musik", "Poesi", "Fiktion", "Serier"], parts: false, status: "all", reader: null, lang: "all" };
+const DEFAULT_VIEW = { meta: ["Skönlitteratur", "Sakprosa", "Musik", "Poesi", "Serier"], parts: false, status: "all", reader: null, lang: "all" };
 function loadStartView() {
   try { const v = JSON.parse(localStorage.getItem(START_KEY) || "null"); if (v && Array.isArray(v.meta)) return { ...DEFAULT_VIEW, ...v, own: true }; } catch (e) {}
   return { ...DEFAULT_VIEW, own: false };
@@ -901,9 +901,10 @@ function countryCode(s) {
 }
 const parseCountries = (s) => [...new Set(String(s || "").split(/[,;/&]| och | and /).map(countryCode).filter(Boolean))];
 // Samma land för alla böcker av en författare: nya böcker ärver det som redan finns.
-const authorCountry = (author) => { const b = String(author || "").trim() && books.find((x) => x.country.length && sameAuthor(x.author, author)); return b ? [...b.country] : []; };
+// Gäller inte antologier: de har olika författare, så landet får inte smitta mellan dem.
+const authorCountry = (author) => { const b = String(author || "").trim() && !ANTHOLOGY.includes(normName(author)) && books.find((x) => x.country.length && sameAuthor(x.author, author)); return b ? [...b.country] : []; };
 // Övriga böcker av samma författare som har ett annat land (för att hålla landet lika per författare).
-const otherCountryChanges = (author, country, exceptId) => country.length ? books.filter((x) => x.id !== exceptId && sameAuthor(x.author, author) && !sameVal(x.country, country))
+const otherCountryChanges = (author, country, exceptId) => country.length && !ANTHOLOGY.includes(normName(author)) ? books.filter((x) => x.id !== exceptId && sameAuthor(x.author, author) && !sameVal(x.country, country))
   .map((x) => bookChange(x.id, { country })).filter(Boolean) : [];
 let countryListMade = false;
 function ensureCountryList() {
@@ -3557,7 +3558,7 @@ function showTips(author, refresh = false) {
   // Typ av författare enligt dina egna taggar på hens böcker: skönlitteratur, sakprosa eller blandat.
   // Saknas hen i biblioteket används önskelistans del (om hen finns där).
   const mine = books.filter((b) => !isAnthology(b) && anyAuthor(b.author, [author]));
-  let fic = mine.filter((b) => b.tags.some((t) => ["Skönlitteratur", "Fiktion", "Poesi", "Serier", "Barnbok"].includes(t))).length;
+  let fic = mine.filter((b) => b.tags.some((t) => ["Skönlitteratur", "Poesi", "Serier", "Barnbok"].includes(t))).length;
   let non = mine.filter((b) => isNonfiction(b)).length;
   if (!mine.length) { const ws = wishes.filter((w) => sameAuthor(w.author, author)); fic = ws.filter((w) => w.kind === "Skönlitteratur").length; non = ws.length - fic; }
   const kind = fic && !non ? "fiction" : non && !fic ? "nonfiction" : fic > 2 * non ? "fiction" : non > 2 * fic ? "nonfiction" : "any";
