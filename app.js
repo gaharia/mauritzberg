@@ -849,7 +849,7 @@ let currentSelection = [];
 // Startvy: det filter appen öppnas med. Grundinställningen gäller alla; var och en kan spara en egen på sin telefon
 // (Inställningar → Startvy). "Rensa filter" går tillbaka till startvyn.
 const START_KEY = "mauritzberg-startvy";
-const DEFAULT_VIEW = { meta: ["Skönlitteratur", "Sakprosa", "Musik", "Poesi", "Serier"], parts: false, status: "all", reader: null, lang: "all" };
+const DEFAULT_VIEW = { meta: ["Skönlitteratur", "Sakprosa", "Musik", "Poesi"], parts: false, status: "all", reader: null, lang: "all" };
 function loadStartView() {
   try { const v = JSON.parse(localStorage.getItem(START_KEY) || "null"); if (v && Array.isArray(v.meta)) return { ...DEFAULT_VIEW, ...v, own: true }; } catch (e) {}
   return { ...DEFAULT_VIEW, own: false };
