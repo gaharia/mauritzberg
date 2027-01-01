@@ -1206,7 +1206,7 @@ function clearFilters() {
   syncStatusUI();
   renderChips(); renderList();
 }
-// Filterpanel: Läst, Typ, Ursprung (något av), Taggar (alla valda), Land, Språk och Övrigt.
+// Filterpanel: Läst, Typ, Taggar (alla valda), Ursprung (något av), Land, Språk och Övrigt.
 // Tryck en gång = visa bara dessa, två gånger = filtrera bort dem, tre gånger = av.
 // Rubrikerna i filterpanelen fälls ut/in; Land och Övrigt är stängda från början. Valet gäller tills appen laddas om.
 const filterOpen = { "Läst": true, "Typ": true, "Ursprung": true, "Taggar": true, "Land": false, "Språk": false, "Övrigt": false };
@@ -1270,9 +1270,9 @@ function openFilters() {
       if (!entries.length) g.innerHTML = `<p class="muted">Inga ännu.</p>`;
       body.appendChild(g);
     };
-    section("Ursprung", "1 tryck: visa · 2: dölj · 3: av", originCounts(), selectedOrigins, excludedOrigins);
     const tags = tagCounts().filter(([t]) => !META.includes(t));
     section("Taggar", "1 tryck: visa (alla valda) · 2: dölj · 3: av", tags, selectedTags, excludedTags);
+    section("Ursprung", "1 tryck: visa · 2: dölj · 3: av", originCounts(), selectedOrigins, excludedOrigins);
     section("Land", "1 tryck: visa · 2: dölj · 3: av", countryCounts(), selectedCountries, excludedCountries, countryName);
     // Språk: ett val åt gången
     const lgOpen = head("Språk", "", langFilter !== "all" ? 1 : 0);

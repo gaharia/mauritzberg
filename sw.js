@@ -1,7 +1,7 @@
 // Gör att appen startar även utan internet. Böckerna själva cachas av Firestore.
 const PREFIX = "mauritzberg-";
-const CACHE = PREFIX + "13";
-const SHELL = ["./", "./index.html", "./app.js?v=13", "./tips.js", "./firebase-config.js", "./manifest.webmanifest",
+const CACHE = PREFIX + "14";
+const SHELL = ["./", "./index.html", "./app.js?v=14", "./tips.js", "./firebase-config.js", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const CDN_HOSTS = ["cdnjs.cloudflare.com", "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
